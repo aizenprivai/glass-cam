@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.1 — 2026-12-06
+
+- Fixed: the release build crashed at launch. LiteRT pulled in Google Play's model-delivery module,
+  whose WorkManager start-up initializer failed after code shrinking. The module is now excluded:
+  the depth model already ships inside the APK.
+- The app no longer requests the permissions that module added (foreground service, network state).
+
 ## 0.1.0 — 2026-12-06
 
 First version: Liquid Glass camera UI (top bar per mode, zoom presets and wheel, mode carousel with

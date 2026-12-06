@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.aizenprivai.glasscam"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     buildTypes {
@@ -77,7 +77,14 @@ dependencies {
 
     implementation(libs.datastore.preferences)
     implementation(libs.haze)
-    implementation(libs.litert)
+    implementation(libs.litert) {
+        // LiteRT pulls in Google Play's model-delivery module, which brings Play Services,
+        // WorkManager and extra permissions (boot, foreground service, network state). Glass Cam
+        // ships its model inside the APK, so none of it is needed, and WorkManager's startup
+        // initializer crashed release builds at launch.
+        exclude(group = "com.google.android.play")
+        exclude(group = "com.google.android.gms")
+    }
 
     testImplementation(libs.junit4)
     testImplementation(libs.robolectric)
