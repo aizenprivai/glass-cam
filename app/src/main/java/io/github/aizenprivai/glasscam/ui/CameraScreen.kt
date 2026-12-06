@@ -217,7 +217,7 @@ fun CameraScreen(
 
             // ---- Controls above the shutter ----
             Column(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = shutterBottom + 86.dp + 6.dp),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = shutterBottom + 96.dp + 2.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 AnimatedVisibility(!state.zoomWheelOpen, enter = fadeIn(), exit = fadeOut()) {

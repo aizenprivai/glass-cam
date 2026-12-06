@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -74,6 +75,8 @@ fun ZoomPresets(
     val currentPresets by rememberUpdatedState(presets)
     Row(
         modifier
+            .glass(RoundedCornerShape(50), tint = 0.8f)
+            .padding(horizontal = 4.dp, vertical = 3.dp)
             .testTag("zoom_presets")
             .pointerInput(Unit) {
                 detectTapGestures(

@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -145,7 +146,12 @@ fun ModeCarousel(
                     detectHorizontalDragGestures(
                         onDragStart = { pos ->
                             dragging = true
-                            scope.launch { lensX.snapTo(pos.x) }
+                            // The drop rises where the finger lands, then flows to the centre,
+                            // where the selected mode is: it stays there while the modes slide.
+                            scope.launch {
+                                lensX.snapTo(pos.x)
+                                lensX.animateTo(mid, Glass.lensSpring())
+                            }
                             scope.launch { lensPresence.animateTo(1f, Glass.lensSpring()) }
                         },
                         onDragEnd = {
@@ -168,16 +174,17 @@ fun ModeCarousel(
                         val minDrag = mid - centers.last() - base(currentSelected.ordinal) - gapPx
                         val maxDrag = mid - centers.first() - base(currentSelected.ordinal) + gapPx
                         scope.launch { drag.snapTo((drag.value + dx).coerceIn(minDrag, maxDrag)) }
-                        scope.launch { lensX.snapTo((change.position.x).coerceIn(lensHeightPx, widthPx - lensHeightPx)) }
                     }
                 },
         ) {
-            // Selected sub-pill, fixed in the middle.
+            // Selected sub-pill, fixed in the middle. It fades out while the lens is up, so the
+            // lens takes its place instead of showing a second outline (and a magnified copy).
             Box(
                 Modifier
                     .align(Alignment.Center)
                     .width(pillWidth)
                     .height(38.dp)
+                    .graphicsLayer { alpha = 1f - lensPresence.value.coerceIn(0f, 1f) }
                     .glass(PillShape, tint = 0.5f, rim = 1.5f),
             )
             modes.forEachIndexed { i, mode ->

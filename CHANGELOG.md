@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-06
+
+- Mode carousel lens: it now flows to the centre and sits over the selected mode instead of
+  following the finger away from it; the selection pill fades out under it, which removes the
+  double outline; the colour fringes at its edge are much subtler.
+- Zoom stops sit in a glass capsule, and the shutter on a glass disc.
+
 ## 0.1.1 — 2026-12-06
 
 - Fixed: the release build crashed at launch. LiteRT pulled in Google Play's model-delivery module,

@@ -137,7 +137,7 @@ private class Refraction {
             float r = length(d);
             float bend = smoothstep(0.55, 1.0, r) * 0.22;
             float2 base = c + (p - c) * (1.0 - bend);
-            float2 dir = (p - c) * bend * 0.08;
+            float2 dir = (p - c) * bend * bend * 0.06;
             half4 col = content.eval(base);
             half rr = content.eval(base + dir).r;
             half bb = content.eval(base - dir).b;

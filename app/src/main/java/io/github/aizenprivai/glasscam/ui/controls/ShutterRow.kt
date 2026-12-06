@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import io.github.aizenprivai.glasscam.ui.glass.glass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -50,7 +51,7 @@ fun ShutterRow(
     gridOpen: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    Box(modifier.fillMaxWidth().height(86.dp)) {
+    Box(modifier.fillMaxWidth().height(96.dp)) {
         Shutter(state, onShutter, Modifier.align(Alignment.Center))
         GlassCircle(
             Modifier
@@ -81,12 +82,13 @@ fun Shutter(state: CameraUiState, onClick: () -> Unit, modifier: Modifier = Modi
     val corner by animateDpAsState(if (state.recording) 8.dp else 32.dp, Glass.panelSpring(), label = "corner")
     Box(
         modifier
-            .size(80.dp)
+            .size(94.dp)
             .testTag("shutter")
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
+            .glass(CircleShape, tint = 0.7f)
             .clickable(interaction, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
