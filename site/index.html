@@ -374,7 +374,7 @@ const phone=document.getElementById('phone');
 addEventListener('pointermove',e=>{if(matchMedia('(hover:none)').matches)return;const r=phone.getBoundingClientRect(),dx=(e.clientX-(r.left+r.width/2))/innerWidth,dy=(e.clientY-(r.top+r.height/2))/innerHeight;phone.style.transform=`rotateY(${dx*24-6}deg) rotateX(${-dy*16+4}deg)`});
 
 // Latest release version (falls back to the built-in one)
-fetch('https://api.github.com/repos/aizenprivai/glass-cam/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name)document.querySelectorAll('.ver').forEach(v=>v.textContent=j.tag_name.replace(/^v/,''))}).catch(()=>{});
+fetch('https://api.github.com/repos/aizenprivai/glass-cam/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name)document.querySelectorAll('.ver').forEach(v=>v.textContent=j.tag_name.replace(/^v/i,''))}).catch(()=>{});
 </script>
 </body>
 </html>
