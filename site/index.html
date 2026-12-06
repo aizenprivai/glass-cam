@@ -192,7 +192,7 @@ footer a{color:var(--ink);border-bottom:1px solid rgba(255,214,10,.5)}
       <h1 class="rv">L'appareil photo<br>en <span class="shine">verre liquide.</span></h1>
       <p class="lead rv">Glass Cam pose une interface de verre dépoli directement sur ton viseur. LUT <code>.cube</code>, Fake Log façon Apple Log, bokeh par IA et Live Photos, sans compte et sans pub.</p>
       <div class="actions rv">
-        <a class="btn primary" href="https://github.com/aizenprivai/glass-cam/releases/latest/download/glass-cam.apk" data-lens="big">
+        <a class="btn primary dl" href="https://github.com/aizenprivai/glass-cam/releases/latest/download/glass-cam.apk" data-lens="big">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>
           Télécharger l'APK
         </a>
@@ -309,11 +309,11 @@ footer a{color:var(--ink);border-bottom:1px solid rgba(255,214,10,.5)}
     </div>
     <div class="install">
       <ol class="steps glass rv">
-        <li><h4>Télécharge l'APK</h4><p>Depuis ton téléphone, touche le bouton ci-dessous ou scanne le QR code. Le fichier s'appelle <code>glass-cam.apk</code>.</p></li>
+        <li><h4>Télécharge l'APK</h4><p>Depuis ton téléphone, touche le bouton ci-dessous ou scanne le QR code. Le fichier s'appelle <code class="apkname">glass-cam.apk</code> : le numéro dans son nom est la version.</p></li>
         <li><h4>Autorise l'installation</h4><p>Ouvre le fichier. Android demande d'autoriser ton navigateur à installer des applis : <em>Paramètres → Autoriser cette source</em>.</p></li>
         <li><h4>Installe</h4><p>Touche <em>Installer</em>. Si Play Protect affiche un avertissement, c'est normal pour une appli hors Play Store : choisis <em>Installer quand même</em>.</p></li>
         <li><h4>Ouvre et autorise la caméra</h4><p>Glass Cam demande la caméra et le micro (le micro sert pour la vidéo). Tes photos vont dans <code>DCIM/GlassCam</code>.</p>
-          <div class="actions" style="margin-top:20px"><a class="btn primary" href="https://github.com/aizenprivai/glass-cam/releases/latest/download/glass-cam.apk" data-lens="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>Télécharger l'APK</a></div>
+          <div class="actions" style="margin-top:20px"><a class="btn primary dl" href="https://github.com/aizenprivai/glass-cam/releases/latest/download/glass-cam.apk" data-lens="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14"/></svg>Télécharger l'APK</a></div>
         </li>
       </ol>
       <div class="qr glass rv">
@@ -374,7 +374,16 @@ const phone=document.getElementById('phone');
 addEventListener('pointermove',e=>{if(matchMedia('(hover:none)').matches)return;const r=phone.getBoundingClientRect(),dx=(e.clientX-(r.left+r.width/2))/innerWidth,dy=(e.clientY-(r.top+r.height/2))/innerHeight;phone.style.transform=`rotateY(${dx*24-6}deg) rotateX(${-dy*16+4}deg)`});
 
 // Latest release version (falls back to the built-in one)
-fetch('https://api.github.com/repos/aizenprivai/glass-cam/releases/latest').then(r=>r.ok?r.json():null).then(j=>{if(j&&j.tag_name)document.querySelectorAll('.ver').forEach(v=>v.textContent=j.tag_name.replace(/^v/i,''))}).catch(()=>{});
+// Latest release: show its version and download the APK whose name carries it
+// (glass-cam-0.1.3.apk). Without the API, the fixed glass-cam.apk address still works.
+fetch('https://api.github.com/repos/aizenprivai/glass-cam/releases/latest').then(r=>r.ok?r.json():null).then(j=>{
+  if(!j||!j.tag_name)return;
+  document.querySelectorAll('.ver').forEach(v=>v.textContent=j.tag_name.replace(/^v/i,''));
+  const apk=(j.assets||[]).find(a=>/^glass-cam-.+\.apk$/.test(a.name));
+  if(!apk)return;
+  document.querySelectorAll('a.dl').forEach(a=>a.href=apk.browser_download_url);
+  document.querySelectorAll('.apkname').forEach(c=>c.textContent=apk.name);
+}).catch(()=>{});
 </script>
 </body>
 </html>

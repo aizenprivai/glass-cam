@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4 — 2026-12-06
+
+- The downloaded APK carries its version in its name (`glass-cam-0.1.4.apk`); the site links to
+  it. The Release workflow checks that the tag matches the app's version.
+
 ## 0.1.3 — 2026-12-06
 
 - Releases are now signed with one permanent Glass Cam key, so each new version installs over

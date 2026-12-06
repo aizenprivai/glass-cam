@@ -51,11 +51,22 @@ jobs:
             | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           echo "Signing certificate SHA-256: $actual"
           [ "$actual" = "$expected" ] || { echo "::error::Unexpected signing key"; exit 1; }
+      - name: Check the version
+        run: |
+          # The tag and the app's own version must agree, so the file name tells the truth.
+          version=$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging app/build/outputs/apk/release/app-release.apk \
+            | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          echo "App version: $version"
+          [ "$version" = "${TAG#[vV]}" ] || { echo "::error::Tag $TAG does not match the app version $version"; exit 1; }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          version="${TAG#[vV]}"
+          # glass-cam-<version>.apk is the file people download; glass-cam.apk keeps the fixed
+          # "latest" address (QR code, old links) working.
+          cp app/build/outputs/apk/release/app-release.apk "glass-cam-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk glass-cam.apk
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "Glass Cam ${TAG#v}" --notes-file CHANGELOG.md
-          gh release upload "$TAG" glass-cam.apk --clobber
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Glass Cam $version" --notes-file CHANGELOG.md
+          gh release upload "$TAG" "glass-cam-$version.apk" glass-cam.apk --clobber

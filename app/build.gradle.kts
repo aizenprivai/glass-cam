@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.aizenprivai.glasscam"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
 
     // Release signing key. It is never committed: the Release workflow writes it from the
