@@ -31,7 +31,26 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
       - uses: gradle/actions/setup-gradle@v4
       - name: Build release APK
-        run: ./gradlew --no-parallel assembleRelease
+        env:
+          KEYSTORE_BASE64: ${{ secrets.GLASSCAM_KEYSTORE_BASE64 }}
+          GLASSCAM_KEYSTORE_PASSWORD: ${{ secrets.GLASSCAM_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$GLASSCAM_KEYSTORE_PASSWORD" ]; then
+            echo "::error::The GLASSCAM_KEYSTORE_BASE64 or GLASSCAM_KEYSTORE_PASSWORD secret is missing: a release signed with another key would not install over the previous version."
+            exit 1
+          fi
+          export GLASSCAM_KEYSTORE_FILE="$RUNNER_TEMP/glass-cam.p12"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$GLASSCAM_KEYSTORE_FILE"
+          ./gradlew --no-parallel assembleRelease
+          rm -f "$GLASSCAM_KEYSTORE_FILE"
+      - name: Check the signing key
+        run: |
+          # Every release must carry the Glass Cam key, or phones refuse it as an update.
+          expected="917cb18eacb5deb0a513d4a9735ae60c2a21e6ddcf491b56593902fd5d7976c2"
+          actual=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs app/build/outputs/apk/release/app-release.apk \
+            | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Signing certificate SHA-256: $actual"
+          [ "$actual" = "$expected" ] || { echo "::error::Unexpected signing key"; exit 1; }
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

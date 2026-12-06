@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — 2026-12-06
+
+- Releases are now signed with one permanent Glass Cam key, so each new version installs over
+  the previous one and keeps its settings. Earlier versions were signed with a throwaway key:
+  uninstall them once before installing 0.1.3.
+
 ## 0.1.2 — 2026-12-06
 
 - Mode carousel lens: it now flows to the centre and sits over the selected mode instead of

@@ -15,8 +15,25 @@ android {
         applicationId = "io.github.aizenprivai.glasscam"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
+    }
+
+    // Release signing key. It is never committed: the Release workflow writes it from the
+    // GLASSCAM_KEYSTORE_BASE64 secret and passes its path and GLASSCAM_KEYSTORE_PASSWORD here.
+    // Every release is signed with this same key, so a new version installs over the old one.
+    // Without these variables, local release builds fall back to the debug key.
+    val keystoreFile = System.getenv("GLASSCAM_KEYSTORE_FILE").orEmpty()
+    val keystorePassword = System.getenv("GLASSCAM_KEYSTORE_PASSWORD").orEmpty()
+    val hasReleaseKey = keystoreFile.isNotEmpty() && keystorePassword.isNotEmpty()
+    signingConfigs {
+        create("release") {
+            if (hasReleaseKey) storeFile = file(keystoreFile)
+            storeType = "pkcs12"
+            storePassword = keystorePassword
+            keyAlias = "glasscam"
+            keyPassword = keystorePassword
+        }
     }
 
     buildTypes {
@@ -29,8 +46,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so the CI artifact installs directly; replace for a store release.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKey) "release" else "debug")
             ndk { abiFilters += listOf("arm64-v8a") }
         }
     }

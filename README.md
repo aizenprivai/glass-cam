@@ -66,3 +66,11 @@ installs directly; use your own key for distribution.
   export: Apache-2.0.
 - AndroidX CameraX, Jetpack Compose, DataStore, LiteRT: Apache-2.0.
 - The fake log curve uses the formula published in Apple's *Apple Log Profile* white paper.
+
+## Release signing
+
+Releases are signed with one permanent key so that each version installs over the previous one.
+The key is never committed: it lives in two repository secrets, `GLASSCAM_KEYSTORE_BASE64` (the
+PKCS#12 key store, base64) and `GLASSCAM_KEYSTORE_PASSWORD`. The Release workflow refuses to
+publish without them and checks the APK's certificate (SHA-256 `917cb18eacb5deb0a513d4a9735ae60c2a21e6ddcf491b56593902fd5d7976c2`).
+Without them, local release builds are signed with the debug key.
