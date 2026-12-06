@@ -170,6 +170,9 @@ fun CameraScreen(
                     preview(Modifier.fillMaxSize())
                 }
                 if (state.guides) GuidesOverlay()
+                if (state.guides && state.level) {
+                    io.github.aizenprivai.glasscam.ui.controls.LevelIndicator(haptics, Modifier.fillMaxSize())
+                }
                 focus?.let { FocusRing(it, focusKey) }
                 state.countdown?.let { n ->
                     Text(

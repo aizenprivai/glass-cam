@@ -41,6 +41,7 @@ camerax-extensions = { module = "androidx.camera:camera-extensions", version.ref
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
 haze = { module = "dev.chrisbanes.haze:haze", version.ref = "haze" }
 litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
+litert-gpu = { module = "com.google.ai.edge.litert:litert-gpu", version.ref = "litert" }
 junit4 = { module = "junit:junit", version.ref = "junit4" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }

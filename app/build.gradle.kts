@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.aizenprivai.glasscam"
         minSdk = libs.versions.min.sdk.get().toInt()
         targetSdk = libs.versions.target.sdk.get().toInt()
-        versionCode = 5
-        versionName = "0.1.4"
+        versionCode = 6
+        versionName = "0.2.0"
     }
 
     // Release signing key. It is never committed: the Release workflow writes it from the
@@ -98,6 +98,11 @@ dependencies {
         // WorkManager and extra permissions (boot, foreground service, network state). Glass Cam
         // ships its model inside the APK, so none of it is needed, and WorkManager's startup
         // initializer crashed release builds at launch.
+        exclude(group = "com.google.android.play")
+        exclude(group = "com.google.android.gms")
+    }
+    // GPU delegate for the depth model (Mali/Adreno via OpenCL or OpenGL); falls back to the CPU.
+    implementation(libs.litert.gpu) {
         exclude(group = "com.google.android.play")
         exclude(group = "com.google.android.gms")
     }

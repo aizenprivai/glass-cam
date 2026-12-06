@@ -170,6 +170,8 @@ data class CameraUiState(
     val watermark: Boolean = false,
     val exposureEv: Float = 0f,
     val stabilization: Boolean = true,
+    /** 10-bit HLG video, where the camera offers it. */
+    val hdrVideo: Boolean = false,
     val resolution: VideoResolution = VideoResolution.R4K,
     val frameRate: FrameRate = FrameRate.FPS60,
     val lutName: String? = null,
@@ -192,6 +194,14 @@ data class CameraUiState(
     val pro: ProSettings = ProSettings(),
     val haptics: Boolean = true,
     val mirrorFront: Boolean = true,
+    /** Horizon level shown with the guides. */
+    val level: Boolean = true,
+    /** Volume keys take the photo or start/stop the video. */
+    val volumeShutter: Boolean = true,
+    /** Diagonal stripes over overexposed areas (viewfinder only). */
+    val zebra: Boolean = false,
+    /** Yellow outline on the sharpest edges, to judge focus (viewfinder only). */
+    val peaking: Boolean = false,
     val recording: Boolean = false,
     val recordingSeconds: Int = 0,
     val countdown: Int? = null,
@@ -200,6 +210,9 @@ data class CameraUiState(
     val supportedFrameRates: Set<FrameRate> = FrameRate.entries.toSet(),
     val hdrAvailable: Boolean = true,
     val nightAvailable: Boolean = true,
+    val hdrVideoAvailable: Boolean = false,
+    /** What runs the depth model: "GPU", "CPU", or null before it loads. */
+    val depthAccelerator: String? = null,
     val message: String? = null,
 ) {
     /** Tool tiles shown in yellow. */
@@ -267,8 +280,20 @@ fun topBarItems(state: CameraUiState): List<TopItem> = when {
 
 /** Zoom and focal-length maths for the zoom wheel. */
 object ZoomMath {
-    /** The quick zoom stops above the shutter. */
+    /** The quick zoom stops above the shutter (the ultra-wide stop follows the phone, see [presets]). */
     val PRESETS = listOf(0.7f, 1f, 2f, 3f, 5f)
+
+    /**
+     * The stops for a camera whose zoom goes down to [minZoom]: its ultra-wide lens exactly
+     * (0.6 on a 15 mm ultra-wide behind a 23 mm main camera), then 1×, 2×, 3× and 5×.
+     */
+    fun presets(minZoom: Float): List<Float> {
+        // One decimal, never below what the camera can do (0.6 stays 0.6, 0.55 becomes 0.6).
+        var stop = (minZoom * 10f).roundToInt() / 10f
+        if (stop < minZoom - 0.001f) stop += 0.1f
+        val wide = if (minZoom < 0.95f) listOf(stop) else emptyList()
+        return wide + listOf(1f, 2f, 3f, 5f)
+    }
 
     /** 35 mm-equivalent focal length for a zoom ratio. */
     fun focalMm(zoom: Float, baseFocalMm: Float): Int = (zoom * baseFocalMm).roundToInt()

@@ -60,6 +60,11 @@ interface CameraActions {
     fun setLutEnabled(enabled: Boolean) {}
     fun addLut() {}
     fun setFakeLog(enabled: Boolean) {}
+    fun setHdrVideo(enabled: Boolean) {}
+    fun setLevel(enabled: Boolean) {}
+    fun setVolumeShutter(enabled: Boolean) {}
+    fun setZebra(enabled: Boolean) {}
+    fun setPeaking(enabled: Boolean) {}
     fun setAperture(f: Float) {}
     fun toggleAiDepth() {}
     fun toggleDepthMap() {}
@@ -183,6 +188,17 @@ class CameraViewModel(app: Application) : AndroidViewModel(app), CameraActions {
     override fun setLutEnabled(enabled: Boolean) = update { it.copy(lutEnabled = enabled && it.lutName != null) }
     override fun addLut() = onAddLut()
     override fun setFakeLog(enabled: Boolean) = update { it.copy(fakeLog = enabled) }
+    override fun setHdrVideo(enabled: Boolean) = update {
+        when {
+            it.recording -> it
+            enabled && !it.hdrVideoAvailable -> it.copy(message = "HDR video isn't available on this camera")
+            else -> it.copy(hdrVideo = enabled)
+        }
+    }
+    override fun setLevel(enabled: Boolean) = update { it.copy(level = enabled) }
+    override fun setVolumeShutter(enabled: Boolean) = update { it.copy(volumeShutter = enabled) }
+    override fun setZebra(enabled: Boolean) = update { it.copy(zebra = enabled) }
+    override fun setPeaking(enabled: Boolean) = update { it.copy(peaking = enabled) }
     override fun setAperture(f: Float) = update { it.copy(aperture = f) }
     override fun toggleAiDepth() = update {
         if (it.depthAvailable) it.copy(aiDepth = !it.aiDepth) else it.copy(message = "Depth model not installed")
@@ -211,9 +227,11 @@ class CameraViewModel(app: Application) : AndroidViewModel(app), CameraActions {
         maxZoom: Float,
         baseFocalMm: Float,
         resolutions: Set<VideoResolution>,
-        frameRates: Set<FrameRate>,
+        /** Null in photo modes: keeps what the last video session reported. */
+        frameRates: Set<FrameRate>?,
         hdrAvailable: Boolean,
         nightAvailable: Boolean,
+        hdrVideoAvailable: Boolean,
     ) = update { s ->
         s.copy(
             minZoom = minZoom,
@@ -221,17 +239,20 @@ class CameraViewModel(app: Application) : AndroidViewModel(app), CameraActions {
             baseFocalMm = baseFocalMm,
             zoom = s.zoom.coerceIn(minZoom, maxZoom),
             supportedResolutions = resolutions.ifEmpty { VideoResolution.entries.toSet() },
-            supportedFrameRates = frameRates.ifEmpty { setOf(FrameRate.FPS30) },
+            supportedFrameRates = frameRates?.ifEmpty { setOf(FrameRate.FPS30) } ?: s.supportedFrameRates,
             resolution = if (resolutions.isEmpty() || s.resolution in resolutions) s.resolution else resolutions.max(),
-            frameRate = if (frameRates.isEmpty() || s.frameRate in frameRates) s.frameRate else frameRates.max(),
+            frameRate = if (frameRates.isNullOrEmpty() || s.frameRate in frameRates) s.frameRate else frameRates.max(),
             hdrAvailable = hdrAvailable,
             nightAvailable = nightAvailable,
             hdr = s.hdr && hdrAvailable,
+            hdrVideoAvailable = hdrVideoAvailable,
             switching = false,
         )
     }
 
-    fun onDepthModel(available: Boolean) = update { it.copy(depthAvailable = available, aiDepth = it.aiDepth && available) }
+    fun onDepthModel(available: Boolean, accelerator: String?) = update {
+        it.copy(depthAvailable = available, aiDepth = it.aiDepth && available, depthAccelerator = accelerator)
+    }
 
     fun onSwitchDone() = update { it.copy(switching = false) }
 

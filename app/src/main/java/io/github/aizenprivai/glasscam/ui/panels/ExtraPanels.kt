@@ -98,7 +98,11 @@ fun SettingsPanel(state: CameraUiState, actions: CameraActions, modifier: Modifi
         OptionRow("HAPTICS", listOf("Off", "On"), if (state.haptics) 1 else 0, { actions.setHaptics(it == 1) })
         OptionRow("MIRROR SELFIE", listOf("Off", "On"), if (state.mirrorFront) 1 else 0, { actions.setMirrorFront(it == 1) })
         OptionRow("GUIDES", listOf("Off", "On"), if (state.guides) 1 else 0, { actions.tool(io.github.aizenprivai.glasscam.model.Tool.GUIDES) })
-        PanelNote("Photos and videos are saved to DCIM/GlassCam.")
+        OptionRow("LEVEL", listOf("Off", "On"), if (state.level) 1 else 0, { actions.setLevel(it == 1) })
+        OptionRow("VOLUME KEYS", listOf("Off", "Shutter"), if (state.volumeShutter) 1 else 0, { actions.setVolumeShutter(it == 1) })
+        OptionRow("ZEBRA", listOf("Off", "On"), if (state.zebra) 1 else 0, { actions.setZebra(it == 1) })
+        OptionRow("PEAKING", listOf("Off", "On"), if (state.peaking) 1 else 0, { actions.setPeaking(it == 1) })
+        PanelNote("The level shows with the guides. Zebra stripes mark clipped highlights; peaking outlines what is in focus. Photos and videos are saved to DCIM/GlassCam.")
     }
 }
 

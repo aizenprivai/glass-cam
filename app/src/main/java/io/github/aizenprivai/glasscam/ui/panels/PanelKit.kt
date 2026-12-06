@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.aizenprivai.glasscam.ui.glass.LocalBackdrop
@@ -81,7 +82,13 @@ fun GlassPanel(
         } }
         Spacer(Modifier.height(10.dp))
         // Glass inside a panel is tinted only: the panel already frosts the scene.
-        CompositionLocalProvider(LocalBackdrop provides null) { content() }
+        // Long panels scroll inside the card instead of running off the screen.
+        CompositionLocalProvider(LocalBackdrop provides null) {
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(androidx.compose.foundation.rememberScrollState()),
+                content = content,
+            )
+        }
     }
 }
 

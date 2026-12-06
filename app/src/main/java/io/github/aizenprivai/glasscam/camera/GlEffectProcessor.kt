@@ -39,6 +39,9 @@ data class EffectParams(
     val fakeLog: Boolean = false,
     val blur: Float = 0f,
     val showDepthMap: Boolean = false,
+    /** Viewfinder aids, never recorded: zebra stripes on clipped highlights and focus peaking. */
+    val zebra: Boolean = false,
+    val peaking: Boolean = false,
 )
 
 /** A depth map in the coordinates of the frame it was estimated from. */
@@ -211,7 +214,7 @@ class GlEffectProcessor : SurfaceProcessor {
             out.updateTransformMatrix(outMatrix, stMatrix)
             val previewOnly = out.targets and CameraEffect.PREVIEW != 0 &&
                 out.targets and CameraEffect.VIDEO_CAPTURE == 0
-            drawMain(outMatrix, out.size, p, showDepth = previewOnly && p.showDepthMap)
+            drawMain(outMatrix, out.size, p, previewOnly)
             EGLExt.eglPresentationTimeANDROID(display, egl, st.timestamp)
             EGL14.eglSwapBuffers(display, egl)
         }
@@ -224,7 +227,8 @@ class GlEffectProcessor : SurfaceProcessor {
         }
     }
 
-    private fun drawMain(texMatrix: FloatArray, size: Size, p: EffectParams, showDepth: Boolean) {
+    private fun drawMain(texMatrix: FloatArray, size: Size, p: EffectParams, previewOnly: Boolean) {
+        val showDepth = previewOnly && p.showDepthMap
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
         GLES30.glViewport(0, 0, size.width, size.height)
         GLES30.glUseProgram(mainProgram)
@@ -247,6 +251,9 @@ class GlEffectProcessor : SurfaceProcessor {
         GLES30.glUniformMatrix4fv(loc(mainProgram, "uDepthMatrix"), 1, false, oesToDepth, 0)
         GLES30.glUniform1f(loc(mainProgram, "uAspect"), inputSize.width.toFloat() / inputSize.height)
         GLES30.glUniform1i(loc(mainProgram, "uShowDepth"), if (showDepth && depthReady) 1 else 0)
+        GLES30.glUniform1i(loc(mainProgram, "uZebra"), if (previewOnly && p.zebra) 1 else 0)
+        GLES30.glUniform1i(loc(mainProgram, "uPeak"), if (previewOnly && p.peaking) 1 else 0)
+        GLES30.glUniform2f(loc(mainProgram, "uTexel"), 1f / inputSize.width, 1f / inputSize.height)
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
     }
 
@@ -290,7 +297,11 @@ class GlEffectProcessor : SurfaceProcessor {
         GLES30.glUniformMatrix4fv(loc(program, "uTexMatrix"), 1, false, texMatrix, 0)
     }
 
-    private fun loc(program: Int, name: String) = GLES30.glGetUniformLocation(program, name)
+    private val locations = HashMap<String, Int>()
+
+    /** Uniform location, looked up once per program: frames run at up to 60 per second. */
+    private fun loc(program: Int, name: String): Int =
+        locations.getOrPut("$program/$name") { GLES30.glGetUniformLocation(program, name) }
 
     private fun ensureEgl(): Boolean {
         if (display != EGL14.EGL_NO_DISPLAY) return true
@@ -428,6 +439,9 @@ uniform float uFocus;
 uniform mat4 uDepthMatrix;
 uniform float uAspect;
 uniform int uShowDepth;
+uniform int uZebra;
+uniform int uPeak;
+uniform vec2 uTexel;
 in vec2 vTex;
 out vec4 outColor;
 ${FakeLog.GLSL}
@@ -466,6 +480,18 @@ void main() {
     if (uShowDepth == 1) {
         float d = texture(uDepth, dUv).r;
         c = mix(c, vec3(d), 0.85);
+    }
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    if (uPeak == 1) {
+        // Focus peaking: strong local contrast in the sharp parts of the picture.
+        vec2 t = uTexel * 1.5;
+        float lx = dot(texture(uCam, vTex + vec2(t.x, 0.0)).rgb - texture(uCam, vTex - vec2(t.x, 0.0)).rgb, LUMA);
+        float ly = dot(texture(uCam, vTex + vec2(0.0, t.y)).rgb - texture(uCam, vTex - vec2(0.0, t.y)).rgb, LUMA);
+        float edge = smoothstep(0.16, 0.30, abs(lx) + abs(ly));
+        c = mix(c, vec3(1.0, 0.839, 0.039), edge * 0.9);
+    }
+    if (uZebra == 1 && dot(c, LUMA) > 0.95 && mod(gl_FragCoord.x + gl_FragCoord.y, 18.0) < 9.0) {
+        c = mix(c, vec3(0.0), 0.6);
     }
     outColor = vec4(c, 1.0);
 }

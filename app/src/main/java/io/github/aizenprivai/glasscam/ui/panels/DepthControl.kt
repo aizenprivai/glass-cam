@@ -51,7 +51,7 @@ fun DepthControl(
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(
-                    "AI • DA2",
+                    state.depthAccelerator?.let { "AI • DA2 · $it" } ?: "AI • DA2",
                     if (state.depthAvailable) Glass.Accent else Glass.TextDisabled,
                     active = state.aiDepth && state.depthAvailable,
                     onClick = onAi,

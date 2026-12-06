@@ -78,4 +78,13 @@ class ModelsTest {
             }
         }
     }
+
+    @Test
+    fun zoomStopsStartAtTheUltraWideLens() {
+        // Xiaomi 15T: 15 mm ultra-wide behind a 23 mm main camera reports a 0.6 minimum zoom.
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f), ZoomMath.presets(0.6f))
+        assertEquals(listOf(0.6f, 1f, 2f, 3f, 5f), ZoomMath.presets(0.55f))
+        assertEquals(listOf(0.5f, 1f, 2f, 3f, 5f), ZoomMath.presets(0.5f))
+        assertEquals(listOf(1f, 2f, 3f, 5f), ZoomMath.presets(1f))
+    }
 }

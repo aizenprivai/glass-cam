@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        requestHighRefreshRate()
+        // A camera shouldn't let the screen sleep while you frame a shot or film.
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         vm.onAddLut = { lutPicker.launch(arrayOf("*/*")) }
         vm.onOpenGallery = ::openGallery
         val version = packageManager.getPackageInfo(packageName, 0).versionName ?: "?"
@@ -90,6 +93,30 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Runs the interface at the screen's highest refresh rate (120 Hz on a Xiaomi 15T): the
+     * liquid lens, springs and zoom wheel follow the finger more closely.
+     */
+    private fun requestHighRefreshRate() {
+        val display = display ?: return
+        val current = display.mode
+        val best = display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } ?: return
+        window.attributes = window.attributes.apply { preferredDisplayModeId = best.modeId }
+    }
+
+    /** Volume keys act as the shutter (photo, or start/stop recording), like the system camera. */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean {
+        val volume = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP || keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN
+        val cameraAllowed = ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (volume && vm.state.value.volumeShutter && cameraAllowed) {
+            if (event.repeatCount == 0) vm.shutter()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
     }
 
     private fun openGallery(uri: Uri?) {

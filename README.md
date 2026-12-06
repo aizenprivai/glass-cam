@@ -16,17 +16,20 @@ across the mode carousel and the tools grid, magnifying and refracting what is u
 - **Top bar** that adapts to the mode (photo: flash, live, timer, ratio, filters, LUT; night: moon
   instead of timer, live greyed; video: flash, stabilisation, ratio, format badge, LUT, LOG).
   Photo shortcuts can be customised with **Edit** in the tools grid.
-- **Zoom**: quick stops 0.7 · 1× · 2 · 3 · 5; long-press or drag to open the graduated **zoom wheel**
+- **Zoom**: quick stops from your ultra-wide lens (0.6 on a Xiaomi 15T) · 1× · 2 · 3 · 5; long-press or drag to open the graduated **zoom wheel**
   with the 35 mm-equivalent focal length and a haptic tick per graduation.
-- **Portrait / Cinematic bokeh** from on-device depth estimation (Depth Anything V2 Small, LiteRT),
+- **Portrait / Cinematic bokeh** from on-device depth estimation (Depth Anything V2 Small, LiteRT,
+  on the GPU when possible),
   simulated aperture f/1.4–f/16, optional depth-map view. Applied live to the viewfinder, the photo
   and the cinematic recording.
-- **FORMAT panel**: 720p / HD / 2K / 4K, 24 / 30 / 60 fps (unsupported choices greyed out),
-  `.cube` LUT import, **Fake Log** (flat, Apple-Log-curve footage to grade with a LUT).
+- **FORMAT panel**: 720p / HD / 2K / 4K, 24 / 30 / 60 fps held by the whole camera session
+  (unsupported choices greyed out), HLG 10-bit HDR video, `.cube` LUT import, **Fake Log** (flat, Apple-Log-curve footage to grade with a LUT).
 - **Tools grid** (3 × 4): flash, live (Motion Photo), aspect, HDR (vendor extension), exposure,
   guides, timer, filters, glass appearance, settings, watermark, about.
 - Night (vendor extension, or long auto-exposure fallback), PRO manual ISO / shutter / white balance /
-  focus, tap to focus, spring animations, blur during mode changes, haptics.
+  focus, tap to focus, spring animations, blur during mode changes, haptics, 120 Hz interface.
+- **Viewfinder aids** (TOOLS panel): horizon level, zebra stripes, focus peaking; volume keys as
+  shutter.
 
 Captures are saved to `DCIM/GlassCam`. Nothing leaves the phone.
 

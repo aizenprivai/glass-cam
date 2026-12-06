@@ -8,7 +8,7 @@ import io.github.aizenprivai.glasscam.model.CameraUiState
 import io.github.aizenprivai.glasscam.model.FrameRate
 import io.github.aizenprivai.glasscam.model.VideoResolution
 
-/** Video format settings: resolution, frame rate, LUT and fake log. */
+/** Video format settings: resolution, frame rate, HDR, LUT and fake log. */
 @Composable
 fun FormatPanel(state: CameraUiState, actions: CameraActions, modifier: Modifier = Modifier) {
     GlassPanel("FORMAT", onClose = actions::closePanel, modifier = modifier.testTag("format_panel")) {
@@ -27,6 +27,13 @@ fun FormatPanel(state: CameraUiState, actions: CameraActions, modifier: Modifier
             rates.indexOf(state.frameRate),
             onSelect = { actions.setFrameRate(rates[it]) },
             enabled = { rates[it] in state.supportedFrameRates },
+        )
+        OptionRow(
+            "HDR VIDEO",
+            listOf("Off", "HLG 10-bit"),
+            selected = if (state.hdrVideo && state.hdrVideoAvailable) 1 else 0,
+            onSelect = { actions.setHdrVideo(it == 1) },
+            enabled = { it == 0 || state.hdrVideoAvailable },
         )
         val lutOptions = buildList {
             add("Off")

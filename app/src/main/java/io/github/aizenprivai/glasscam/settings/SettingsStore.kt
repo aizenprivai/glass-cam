@@ -38,6 +38,11 @@ class SettingsStore(private val context: Context) {
         val haptics = booleanPreferencesKey("haptics")
         val mirror = booleanPreferencesKey("mirror_front")
         val aperture = floatPreferencesKey("aperture")
+        val hdrVideo = booleanPreferencesKey("hdr_video")
+        val level = booleanPreferencesKey("level")
+        val volumeShutter = booleanPreferencesKey("volume_shutter")
+        val zebra = booleanPreferencesKey("zebra")
+        val peaking = booleanPreferencesKey("peaking")
     }
 
     /** Applies the saved settings on top of [defaults]. */
@@ -69,6 +74,11 @@ class SettingsStore(private val context: Context) {
             haptics = p[Keys.haptics] ?: defaults.haptics,
             mirrorFront = p[Keys.mirror] ?: defaults.mirrorFront,
             aperture = p[Keys.aperture] ?: defaults.aperture,
+            hdrVideo = p[Keys.hdrVideo] ?: defaults.hdrVideo,
+            level = p[Keys.level] ?: defaults.level,
+            volumeShutter = p[Keys.volumeShutter] ?: defaults.volumeShutter,
+            zebra = p[Keys.zebra] ?: defaults.zebra,
+            peaking = p[Keys.peaking] ?: defaults.peaking,
         )
     }
 
@@ -95,6 +105,11 @@ class SettingsStore(private val context: Context) {
             p[Keys.haptics] = s.haptics
             p[Keys.mirror] = s.mirrorFront
             p[Keys.aperture] = s.aperture
+            p[Keys.hdrVideo] = s.hdrVideo
+            p[Keys.level] = s.level
+            p[Keys.volumeShutter] = s.volumeShutter
+            p[Keys.zebra] = s.zebra
+            p[Keys.peaking] = s.peaking
         }
     }
 

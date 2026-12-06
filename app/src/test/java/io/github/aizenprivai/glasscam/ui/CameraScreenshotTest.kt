@@ -66,6 +66,10 @@ class CameraScreenshotTest {
 
     @Test fun pro() = capture("10_pro", CameraUiState(mode = CaptureMode.PRO, aspect = io.github.aizenprivai.glasscam.model.AspectRatio.THREE_FOUR))
 
+    @Test fun settingsPanel() = capture("11_settings", CameraUiState(panel = Panel.SETTINGS, guides = true))
+
+    @Test fun portraitOnGpu() = capture("12_portrait_gpu", CameraUiState(mode = CaptureMode.PORTRAIT, depthAccelerator = "GPU", minZoom = 0.6f))
+
     companion object {
         /** Grey veined marble, so the frosted glass has something to blur. */
         private val marbleBitmap: Bitmap by lazy {

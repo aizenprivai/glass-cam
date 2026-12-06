@@ -68,7 +68,7 @@ fun ZoomPresets(
     onDragEnd: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val presets = ZoomMath.PRESETS.filter { it >= state.minZoom - 0.05f && it <= state.maxZoom + 0.05f }
+    val presets = ZoomMath.presets(state.minZoom).filter { it <= state.maxZoom + 0.05f }
     val active = ZoomMath.nearestPreset(state.zoom, presets.ifEmpty { listOf(1f) })
     val itemWidth = 46.dp
     val itemPx = with(LocalDensity.current) { itemWidth.toPx() }

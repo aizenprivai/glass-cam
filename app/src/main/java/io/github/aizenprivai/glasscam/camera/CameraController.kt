@@ -27,7 +27,7 @@ import androidx.camera.core.ImageCaptureException
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
-import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.SessionConfig
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -54,6 +54,7 @@ import io.github.aizenprivai.glasscam.model.AspectRatio
 import io.github.aizenprivai.glasscam.model.CameraUiState
 import io.github.aizenprivai.glasscam.model.CaptureMode
 import io.github.aizenprivai.glasscam.model.CubeLut
+import io.github.aizenprivai.glasscam.model.Filter
 import io.github.aizenprivai.glasscam.model.FlashMode
 import io.github.aizenprivai.glasscam.model.FrameRate
 import io.github.aizenprivai.glasscam.model.Lens
@@ -106,6 +107,9 @@ class CameraController(
         val resolution: VideoResolution,
         val frameRate: FrameRate,
         val stabilization: Boolean,
+        val hdrVideo: Boolean,
+        /** Video modes bind the GL effect only when something needs it, so plain video runs at full speed. */
+        val effect: Boolean,
         val live: Boolean,
         val hdr: Boolean,
         val night: Boolean,
@@ -118,10 +122,18 @@ class CameraController(
         resolution = if (mode.isVideo) resolution else VideoResolution.R4K,
         frameRate = if (mode.isVideo) frameRate else FrameRate.FPS30,
         stabilization = mode.isVideo && stabilization,
+        hdrVideo = mode.isVideo && hdrVideo && hdrVideoAvailable,
+        effect = !mode.isVideo || (!(hdrVideo && hdrVideoAvailable) && needsEffect()),
         live = mode == CaptureMode.PHOTO && live,
         hdr = mode == CaptureMode.PHOTO && hdr,
         night = mode == CaptureMode.NIGHT && night,
     )
+
+    /** Whether anything on screen needs the GL effect: a look, the depth blur or a viewfinder aid. */
+    private fun CameraUiState.needsEffect(): Boolean =
+        filter != Filter.NONE ||
+            (lutEnabled && lutName != null) || fakeLog || zebra || peaking ||
+            (mode.hasDepth && aiDepth && depthAvailable)
 
     suspend fun start() {
         val p = ProcessCameraProvider.getInstance(context).await()
@@ -132,9 +144,16 @@ class CameraController(
             Log.w(TAG, "Extensions unavailable", e)
             null
         }
-        val estimator = DepthEstimator(context) { frame -> processor.setDepth(frame) }
+        val estimator = DepthEstimator(
+            context,
+            onReady = { available, accelerator ->
+                // A GPU model is fast enough to refresh the depth map about 8 times a second.
+                processor.depthIntervalMs = if (accelerator == "GPU") 120 else 350
+                main.execute { vm.onDepthModel(available, accelerator) }
+            },
+            onDepth = { frame -> processor.setDepth(frame) },
+        )
         depth = estimator
-        vm.onDepthModel(estimator.isAvailable)
         lastState?.let { apply(it) }
     }
 
@@ -185,6 +204,8 @@ class CameraController(
             fakeLog = state.fakeLog && state.mode.isVideo,
             blur = if (depthOn) ApertureMath.blurStrength(state.aperture) else 0f,
             showDepthMap = depthOn && state.showDepthMap,
+            zebra = state.zebra,
+            peaking = state.peaking,
         )
         val estimator = depth
         processor.depthListener = if (depthOn && estimator != null) {
@@ -249,7 +270,7 @@ class CameraController(
                 .setAspectRatio(ratio)
                 .build()
             val builder = VideoCapture.Builder(recorder)
-                .setTargetFrameRate(Range(key.frameRate.fps, key.frameRate.fps))
+            if (key.hdrVideo) builder.setDynamicRange(DynamicRange.HLG_10_BIT)
             if (key.stabilization && caps.isStabilizationSupported) builder.setVideoStabilizationEnabled(true)
             videoCapture = builder.build().also { useCases += it }
         } else {
@@ -279,32 +300,56 @@ class CameraController(
         }
 
         // Effect targets CameraX accepts: PREVIEW|VIDEO_CAPTURE for video, all three for photo.
-        val targets = if (key.mode.isVideo) {
-            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE
-        } else {
-            CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
+        val targets = when {
+            !key.effect -> 0
+            key.mode.isVideo -> CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE
+            else -> CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE or CameraEffect.IMAGE_CAPTURE
         }
+        // Video asks the whole session for its frame rate (CameraX 1.7 SessionConfig): a
+        // per-use-case target is only a hint and phones often fall back to 30 fps with it.
+        val fps = if (key.mode.isVideo) Range(key.frameRate.fps, key.frameRate.fps) else null
+        data class Attempt(val cases: List<UseCase>, val effectTargets: Int, val fps: Range<Int>?)
         val attempts = buildList {
-            if (extensionMode == null) add(useCases to targets)
-            if (extensionMode == null) add(useCases to (CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE))
-            add(useCases to 0)
-            if (liveCapture != null) add(useCases.filter { it !== liveCapture } to 0)
+            if (extensionMode == null && targets != 0) add(Attempt(useCases, targets, fps))
+            if (extensionMode == null && targets != 0 && !key.mode.isVideo) {
+                add(Attempt(useCases, CameraEffect.PREVIEW or CameraEffect.VIDEO_CAPTURE, null))
+            }
+            // Keep the frame rate rather than the effect: a 60 fps video without a LUT beats a
+            // 30 fps one with it.
+            add(Attempt(useCases, 0, fps))
+            if (extensionMode == null && targets != 0 && fps != null) add(Attempt(useCases, targets, null))
+            if (fps != null) add(Attempt(useCases, 0, null))
+            if (liveCapture != null) add(Attempt(useCases.filter { it !== liveCapture }, 0, null))
         }
-        for ((cases, effectTargets) in attempts) {
+        val info = try { p.getCameraInfo(selector) } catch (e: Exception) { null }
+        var bound: Attempt? = null
+        for (attempt in attempts) {
+            val config = SessionConfig.Builder(attempt.cases).apply {
+                previewView.viewPort?.let { setViewPort(it) }
+                if (attempt.effectTargets != 0) addEffect(GlassCamEffect(attempt.effectTargets, processor))
+                attempt.fps?.let { setFrameRateRange(it) }
+            }.build()
             try {
-                val group = UseCaseGroup.Builder().apply {
-                    cases.forEach { addUseCase(it) }
-                    previewView.viewPort?.let { setViewPort(it) }
-                    if (effectTargets != 0) addEffect(GlassCamEffect(effectTargets, processor))
-                }.build()
-                val cam = p.bindToLifecycle(owner, selector, group)
+                if (info != null && attempt.fps != null && !info.isSessionConfigSupported(config)) continue
+                val cam = p.bindToLifecycle(owner, selector, config)
                 camera = cam
-                effectActive = effectTargets != 0
-                if (liveCapture != null && cases.none { it === liveCapture }) liveCapture = null
+                effectActive = attempt.effectTargets != 0
+                if (liveCapture != null && attempt.cases.none { it === liveCapture }) liveCapture = null
+                bound = attempt
                 break
             } catch (e: Exception) {
-                Log.w(TAG, "Bind failed (effect targets $effectTargets, ${cases.size} use cases)", e)
+                Log.w(TAG, "Bind failed (effect ${attempt.effectTargets}, fps ${attempt.fps}, ${attempt.cases.size} use cases)", e)
                 p.unbindAll()
+            }
+        }
+        if (bound != null && key.mode.isVideo) {
+            when {
+                fps != null && bound.fps == null && key.frameRate.fps > 30 ->
+                    vm.showMessage("${key.frameRate.fps} fps isn't available with this setup: recording at 30 fps")
+                key.effect && bound.effectTargets == 0 ->
+                    vm.showMessage("Filters, LUT and Fake Log are off at ${key.frameRate.fps} fps on this camera")
+                key.hdrVideo && state.needsEffect() ->
+                    vm.showMessage("HDR video records without filters, LUT or Fake Log")
             }
         }
         val cam = camera
@@ -327,8 +372,20 @@ class CameraController(
         val caps = Recorder.getVideoCapabilities(info)
         val qualities = caps.getSupportedQualities(DynamicRange.SDR)
         val resolutions = VideoResolution.entries.filter { it.quality() in qualities }.toSet()
-        val ranges = info.supportedFrameRateRanges
-        val rates = FrameRate.entries.filter { f -> ranges.any { it.upper >= f.fps && it.lower <= f.fps } }.toSet()
+        // Frame rates the bound video session can really hold (fixed ranges such as [60, 60]).
+        val video = videoCapture
+        val rates = if (video != null) {
+            val ranges = try {
+                val probe = SessionConfig.Builder(listOfNotNull<UseCase>(video)).build()
+                info.getSupportedFrameRateRanges(probe)
+            } catch (e: Exception) {
+                info.supportedFrameRateRanges
+            }
+            FrameRate.entries.filter { f -> ranges.any { it.upper >= f.fps && it.lower <= f.fps } }.toSet()
+        } else {
+            null
+        }
+        val hdrVideo = DynamicRange.HLG_10_BIT in caps.supportedDynamicRanges
         val ext = extensions
         vm.onCameraReady(
             minZoom = zoom?.minZoomRatio ?: 1f,
@@ -338,6 +395,7 @@ class CameraController(
             frameRates = rates,
             hdrAvailable = ext?.isExtensionAvailable(base, ExtensionMode.HDR) == true,
             nightAvailable = true,
+            hdrVideoAvailable = hdrVideo,
         )
     }
 
