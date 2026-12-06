@@ -1,0 +1,147 @@
+import java.net.URI
+import java.security.MessageDigest
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+android {
+    namespace = "io.github.aizenprivai.glasscam"
+    compileSdk = libs.versions.compile.sdk.get().toInt()
+
+    defaultConfig {
+        applicationId = "io.github.aizenprivai.glasscam"
+        minSdk = libs.versions.min.sdk.get().toInt()
+        targetSdk = libs.versions.target.sdk.get().toInt()
+        versionCode = 1
+        versionName = "0.1.0"
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            // Phones (arm64) and the emulator (x86_64); drops LiteRT's other native libraries.
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Signed with the debug key so the CI artifact installs directly; replace for a store release.
+            signingConfig = signingConfigs.getByName("debug")
+            ndk { abiFilters += listOf("arm64-v8a") }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    androidResources {
+        noCompress += "tflite"
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.fragment)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    debugImplementation(libs.compose.ui.tooling)
+
+    implementation(libs.camerax.core)
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.video)
+    implementation(libs.camerax.view)
+    implementation(libs.camerax.extensions)
+
+    implementation(libs.datastore.preferences)
+    implementation(libs.haze)
+    implementation(libs.litert)
+
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
+}
+
+/**
+ * Downloads the Depth Anything v2 Small LiteRT model (litert-community, Apache-2.0) into
+ * generated assets and checks its SHA-256. The file is not committed. Build with
+ * -PskipDepthModel to leave it out: portrait mode then reports the model as missing.
+ */
+abstract class DownloadDepthModel : DefaultTask() {
+    @get:Input abstract val url: Property<String>
+    @get:Input abstract val sha256: Property<String>
+    @get:Input abstract val fileName: Property<String>
+    @get:OutputDirectory abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun download() {
+        val target = outputDir.file("depth/${fileName.get()}").get().asFile
+        target.parentFile.mkdirs()
+        if (target.exists() && digest(target) == sha256.get()) return
+        val tmp = File(target.parentFile, target.name + ".part")
+        URI(url.get()).toURL().openStream().use { input -> tmp.outputStream().use { input.copyTo(it) } }
+        val actual = digest(tmp)
+        if (actual != sha256.get()) {
+            tmp.delete()
+            throw GradleException("Depth model checksum mismatch: $actual")
+        }
+        tmp.renameTo(target)
+    }
+
+    private fun digest(file: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buf = ByteArray(1 shl 16)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+}
+
+val depthModel = tasks.register<DownloadDepthModel>("downloadDepthModel") {
+    url.set(
+        "https://huggingface.co/litert-community/depth-anything-v2-small/resolve/main/" +
+            "tflite/depth_anything_v2_small_wi8_afp32.tflite",
+    )
+    sha256.set("f74509422e4a9270a354b249a9193abdd4903354be63701262238a7f4b869611")
+    fileName.set("depth_anything_v2_small_wi8_afp32.tflite")
+    outputDir.set(layout.buildDirectory.dir("generated/depthModel"))
+}
+
+if (!providers.gradleProperty("skipDepthModel").isPresent) {
+    androidComponents {
+        onVariants { variant ->
+            variant.sources.assets?.addGeneratedSourceDirectory(depthModel, DownloadDepthModel::outputDir)
+        }
+    }
+}
